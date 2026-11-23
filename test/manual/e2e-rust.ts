@@ -8,6 +8,9 @@
  *
  *     npm run test:e2e
  */
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { runCommand } from 'pi-helper-core';
 import { invokeTool, primeLockfile, rustAvailable, withFixture } from '../helpers/harness.ts';
 
 interface Check {
@@ -76,6 +79,21 @@ async function main(): Promise<void> {
   });
 
   await withFixture('msrv', async (directory) => {
+    const compiler = await runCommand('rustc', ['--version'], {
+      cwd: directory,
+      timeoutMs: 15_000,
+    });
+    const version = /^rustc (\d+)\.(\d+)\.\d+/.exec(compiler.stdout);
+    if (compiler.code !== 0 || version === null) {
+      throw new Error('Unable to determine the Rust release for the MSRV fixture.');
+    }
+    const minimum = `${version[1]}.${Number(version[2]) + 1}.0`;
+    const manifest = join(directory, 'Cargo.toml');
+    const original = await readFile(manifest, 'utf8');
+    await writeFile(
+      manifest,
+      original.replace(/^rust-version\s*=.*$/m, `rust-version = "${minimum}"`),
+    );
     const inspect = await invokeTool('rust_project_inspect', {}, directory);
     record(
       'MSRV: rust-version above the active toolchain is reported',

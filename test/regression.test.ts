@@ -3,6 +3,7 @@ import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runLocalCommand, setTransport } from 'pi-helper-core';
 import {
   assertEnvelope,
   errorCodes,
@@ -113,14 +114,55 @@ test(
   },
 );
 
-test('an MSRV above the installed toolchain is reported', rustProject, async () => {
+test('an MSRV above the active compiler version is reported', rustProject, async () => {
   await withFixture('msrv', async (directory) => {
-    const value = await invokeTool('rust_project_inspect', {}, directory);
-    assertEnvelope(value, 'rust_project_inspect(msrv)');
-    assert.equal(value.ok, false);
-    assert.ok(warningCodes(value).includes('MSRV_UNSATISFIED'));
-    const data = value.data as { packages: { name: string; minimumToolchain: string | null }[] };
-    assert.equal(data.packages[0].minimumToolchain, '1.99.0');
+    setTransport({
+      id: 'test-msrv',
+      mapCwd: (cwd) => cwd,
+      async exec(spec) {
+        if (spec.executable !== 'rustc') return runLocalCommand(spec.executable, spec.args, spec);
+        return {
+          code: 0,
+          stdout: 'rustc 1.98.0\nrelease: 1.98.0\nhost: x86_64-unknown-linux-gnu\n',
+          stderr: '',
+          durationMs: 1,
+          cancelled: false,
+          timedOut: false,
+          truncated: false,
+        };
+      },
+    });
+    try {
+      const value = await invokeTool('rust_project_inspect', {}, directory);
+      assertEnvelope(value, 'rust_project_inspect(msrv)');
+      assert.equal(value.ok, false);
+      assert.ok(warningCodes(value).includes('MSRV_UNSATISFIED'));
+      const data = value.data as { packages: { name: string; minimumToolchain: string | null }[] };
+      assert.equal(data.packages[0].minimumToolchain, '1.99.0');
+    } finally {
+      setTransport(null);
+    }
+  });
+});
+
+test('a cargo test preview does not start a subprocess', async () => {
+  await withFixture('msrv', async (directory) => {
+    const calls: string[] = [];
+    setTransport({
+      id: 'test-preview',
+      mapCwd: (cwd) => cwd,
+      async exec(spec) {
+        calls.push(spec.executable);
+        throw new Error('Preview started a subprocess.');
+      },
+    });
+    try {
+      const result = await invokeTool('rust_test', { execute: false }, directory);
+      assert.deepEqual(calls, []);
+      assert.ok(warningCodes(result).includes('PREVIEW_ONLY'));
+    } finally {
+      setTransport(null);
+    }
   });
 });
 

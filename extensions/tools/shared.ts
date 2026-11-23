@@ -83,27 +83,3 @@ export async function resolveProject(cwd: string, requested?: string): Promise<L
 export function posix(path: string): string {
   return path.replace(/\\/g, '/');
 }
-
-/** `git diff --name-only` output, used when the caller passes no changed paths. */
-export async function changedPathsFromGit(
-  cwd: string,
-  signal?: AbortSignal,
-): Promise<{ paths: string[]; source: string }> {
-  const { runCommand } = await import('pi-helper-core');
-  const result = await runCommand('git', ['diff', '--name-only', 'HEAD'], {
-    cwd,
-    signal,
-    timeoutMs: 15000,
-    maxBytes: 256 * 1024,
-  });
-  if (result.code !== 0) {
-    return { paths: [], source: result.stderr.trim().slice(0, 200) || 'git diff failed' };
-  }
-  return {
-    paths: result.stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean),
-    source: 'git diff',
-  };
-}

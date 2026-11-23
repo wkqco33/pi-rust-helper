@@ -1,5 +1,6 @@
 import { Type } from 'typebox';
 import { checkTdd, runCommand, selectTests, type Diagnostic } from 'pi-helper-core';
+import { collectGitChanges } from '../../src/core/git.ts';
 import { failure, note, result, warn } from '../../src/core/result.ts';
 import { rustAdapter } from '../../src/rust/adapter.ts';
 import { featureArgs, type FeatureSelection } from '../../src/rust/commands.ts';
@@ -16,14 +17,7 @@ import {
   cratesForChangedFiles,
   listRustTestFiles,
 } from '../../src/rust/selection.ts';
-import {
-  changedPathsFromGit,
-  messageOf,
-  resolveProject,
-  text,
-  type Ctx,
-  type Pi,
-} from './shared.ts';
+import { messageOf, resolveProject, text, type Ctx, type Pi } from './shared.ts';
 
 const RUST_TEST_PARAMETERS = {
   targets: Type.Optional(
@@ -135,35 +129,17 @@ export function registerTestingTools(pi: Pi): void {
           adapterCtx,
         );
 
-        const modelRead = await readProjectModel(adapterCtx);
-        const model = modelRead.ok ? modelRead.model : undefined;
-        const modelWarning: Diagnostic[] = modelRead.ok
-          ? modelRead.model.warnings
-          : [note('WORKSPACE_UNREADABLE', modelRead.message)];
         const scope: 'workspace' | 'default' | 'targets' = params.targets?.length
           ? 'targets'
           : workspace
             ? 'workspace'
             : 'default';
-        // The comparison set is always every testable member, so a narrower run
-        // is reported as missing coverage instead of looking complete.
-        const expected = model ? expectedMembers(model, params.targets) : [];
-        const doctestCapable = expected.filter((entry) =>
-          entry.targets.some((target) => target.doctest),
-        );
-
         if (!params.execute) {
           const previewWarnings: Diagnostic[] = [
-            ...modelWarning,
             warn('PREVIEW_ONLY', 'No test was executed, so this command preview is not evidence.'),
           ];
-          if (model && doctestCapable.length > 0 && params.docTests === false) {
-            previewWarnings.push(
-              warn(
-                'DOCTESTS_SKIPPED',
-                `--tests excludes documentation tests, and ${doctestCapable.length} expected member(s) declare them.`,
-              ),
-            );
+          if (params.docTests === false) {
+            previewWarnings.push(warn('DOCTESTS_SKIPPED', '--tests excludes documentation tests.'));
           }
           return text(
             result(ctx.cwd, started, {
@@ -173,7 +149,7 @@ export function registerTestingTools(pi: Pi): void {
                 executed: false,
                 command,
                 scope,
-                expectedMembers: expected.map((e) => e.name),
+                expectedMembers: params.targets ?? [],
               },
               evidence: [{ kind: 'command_preview', ...command }],
               warnings: previewWarnings,
@@ -190,6 +166,17 @@ export function registerTestingTools(pi: Pi): void {
           );
         }
 
+        const modelRead = await readProjectModel(adapterCtx);
+        const model = modelRead.ok ? modelRead.model : undefined;
+        const modelWarning: Diagnostic[] = modelRead.ok
+          ? modelRead.model.warnings
+          : [note('WORKSPACE_UNREADABLE', modelRead.message)];
+        // The comparison set is always every testable member, so a narrower run
+        // is reported as missing coverage instead of looking complete.
+        const expected = model ? expectedMembers(model, params.targets) : [];
+        const doctestCapable = expected.filter((entry) =>
+          entry.targets.some((target) => target.doctest),
+        );
         const run = await runCargo(
           command,
           ctx,
@@ -418,10 +405,19 @@ export function registerTestingTools(pi: Pi): void {
 
         let changed = params.changedPaths ?? [];
         let source = 'argument';
-        if (changed.length === 0) {
-          const discovered = await changedPathsFromGit(located.root, signal);
+        if (params.changedPaths === undefined) {
+          const discovered = await collectGitChanges(located.root, signal);
+          if (!discovered.ok)
+            return text(
+              failure(
+                ctx.cwd,
+                started,
+                `Unable to collect Git changes (${discovered.reason}). Supply changedPaths explicitly or retry.`,
+                'GIT_CHANGES_UNAVAILABLE',
+              ),
+            );
           changed = discovered.paths;
-          source = discovered.source;
+          source = 'git';
         }
 
         const crates = cratesForChangedFiles(model, changed);
@@ -866,12 +862,23 @@ export function registerTestingTools(pi: Pi): void {
         // Git discovery must read the project the caller named, not the session
         // directory, or an uncommitted change in the project is invisible.
         const located = await resolveProject(ctx.cwd, params.path);
+        if (located.error)
+          return text(failure(ctx.cwd, started, located.error, 'PROJECT_NOT_FOUND'));
         let changed = params.changedPaths ?? [];
         let source = 'argument';
-        if (changed.length === 0) {
-          const discovered = await changedPathsFromGit(located.root ?? ctx.cwd, signal);
+        if (params.changedPaths === undefined) {
+          const discovered = await collectGitChanges(located.root ?? ctx.cwd, signal);
+          if (!discovered.ok)
+            return text(
+              failure(
+                ctx.cwd,
+                started,
+                `Unable to collect Git changes (${discovered.reason}). Supply changedPaths explicitly or retry.`,
+                'GIT_CHANGES_UNAVAILABLE',
+              ),
+            );
           changed = discovered.paths;
-          source = discovered.source;
+          source = 'git';
         }
         const checkpoint = checkTdd(changed, params.testChangedPaths ?? [], RUST_TDD_SIGNALS);
         return text(

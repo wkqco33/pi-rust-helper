@@ -1,6 +1,6 @@
 {
   "name": "pi-rust-helper",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Rust (cargo) development tools for the pi coding agent",
   "type": "module",
   "license": "Apache-2.0",
@@ -51,7 +51,7 @@
     ]
   },
   "dependencies": {
-    "pi-helper-core": "^0.1.2"
+    "pi-helper-core": "^0.1.5"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

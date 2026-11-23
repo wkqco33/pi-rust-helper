@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-23
+
+### Fixed
+
+- `rust_test` 미리보기는 Cargo를 실행하지 않습니다. 미리보기의 `expectedMembers`에는 명시한 패키지만 표시하고 실제 워크스페이스 구성은 실행 시 확인합니다.
+- TDD 체크포인트와 테스트 선별에 staged·unstaged·untracked 파일을 반영하며, Git 조회가 실패하면 검증 근거 부족으로 처리합니다.
+
 ## [0.1.2] - 2026-09-21
 
 ### Fixed
