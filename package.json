@@ -51,7 +51,7 @@
     ]
   },
   "dependencies": {
-    "pi-helper-core": "^0.1.5"
+    "pi-helper-core": "^0.1.7"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

@@ -1,45 +1,13 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { open, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
+import { messageOf, readTextIfExists, toolText } from 'pi-helper-core';
 import { findProjectRoot } from '../../src/rust/metadata.ts';
 
 export type Pi = ExtensionAPI;
 export type Ctx = ExtensionContext;
 
-/**
- * Every tool returns JSON text plus the same object in `details`, so the UI can
- * render structured results while the model reads a single stable document.
- */
-export function text(value: unknown): {
-  content: { type: 'text'; text: string }[];
-  details: unknown;
-} {
-  return {
-    content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
-    details: value,
-  };
-}
-
-export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-export async function readTextIfExists(
-  path: string,
-  maxBytes = 256 * 1024,
-): Promise<string | undefined> {
-  let handle;
-  try {
-    handle = await open(path, 'r');
-    const buffer = Buffer.alloc(maxBytes);
-    const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0);
-    return buffer.subarray(0, bytesRead).toString('utf8');
-  } catch {
-    return undefined;
-  } finally {
-    await handle?.close().catch(() => undefined);
-  }
-}
+export { messageOf, readTextIfExists, toolText as text };
 
 export async function isDirectory(path: string): Promise<boolean> {
   try {
