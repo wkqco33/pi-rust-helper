@@ -62,6 +62,7 @@ export interface RustTestInput extends TestCommandInput {
   features?: FeatureSelection;
   /** Include every workspace member; `false` reproduces a bare `cargo test`. */
   workspace?: boolean;
+  locked?: boolean;
 }
 
 /**
@@ -78,6 +79,7 @@ export function cargoTestCommand(input: RustTestInput, ctx: AdapterContext): Com
   if (input.allTargets) args.push('--all-targets');
   // `cargo test` already runs doc tests; only an explicit opt-out needs a flag.
   if (input.docTests === false) args.push('--tests');
+  if (input.locked) args.push('--locked');
   args.push(...featureArgs(input.features));
   args.push('--message-format=json');
   args.push(...(input.extraArgs ?? []));
@@ -87,11 +89,13 @@ export function cargoTestCommand(input: RustTestInput, ctx: AdapterContext): Com
 export interface RustCheckInput extends CheckCommandInput {
   features?: FeatureSelection;
   workspace?: boolean;
+  locked?: boolean;
 }
 
 export function cargoCheckCommand(input: RustCheckInput, ctx: AdapterContext): CommandPreview {
   const args = ['check', ...targetArgs(input.targets, input.workspace)];
   if (input.allTargets) args.push('--all-targets');
+  if (input.locked) args.push('--locked');
   args.push(...featureArgs(input.features));
   args.push('--message-format=json');
   args.push(...(input.extraArgs ?? []));

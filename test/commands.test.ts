@@ -91,3 +91,8 @@ test('a compound command inherits the highest segment risk', () => {
     'irreversible',
   );
 });
+
+test('locked option appends --locked to test and check commands', () => {
+  assert.ok(cargoTestCommand({ locked: true }, ctx).args.includes('--locked'));
+  assert.ok(cargoCheckCommand({ locked: true }, ctx).args.includes('--locked'));
+});

@@ -6,6 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-09
+
+### Changed
+
+- `rust_test`/`rust_check`는 `Cargo.lock`이 존재할 때 기본으로 `--locked`를 전달해 lockfile의 의도치 않은 변경을 방지합니다(`locked: false`로 해제 가능).
+- `rust_validation_bundle`이 `cargo clippy --message-format=json`의 프로젝트 `warning` 진단을 파싱해 `warnings`에 포함합니다.
+- `rust_check`/`rust_build`에 `extraArgs`를 추가하고 `rust_test_select`의 `checkAllFeatures` 컴파일 동작을 설명에 명시했습니다.
+
+### Fixed
+
+- `diagnoseRustFailure`에 borrow checker(`E0382`, `E0502`, `E0499` 등)와 lifetime(`E0106`, `E0597` 등) 오류 분류를 추가하고 첫 에러의 `rendered` 스니펫을 `evidence`에 포함했습니다.
+- `effectiveChannel` 우선순위를 실제 rustup 규칙(`RUSTUP_TOOLCHAIN` > 디렉토리 오버라이드 > `rust-toolchain.toml`)에 맞게 수정했습니다.
+
 ## [0.2.1] - 2026-12-05
 
 ### Changed

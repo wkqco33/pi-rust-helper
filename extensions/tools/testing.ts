@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Type } from 'typebox';
 import { checkTdd, runCommand, selectTests, type Diagnostic } from 'pi-helper-core';
 import { collectGitChanges } from '../../src/core/git.ts';
@@ -47,6 +49,12 @@ const RUST_TEST_PARAMETERS = {
   ),
   extraArgs: Type.Optional(
     Type.Array(Type.String(), { description: 'Extra cargo test arguments, passed verbatim.' }),
+  ),
+  locked: Type.Optional(
+    Type.Boolean({
+      description:
+        'Pass --locked when Cargo.lock exists. Defaults to true to prevent silent lockfile edits.',
+    }),
   ),
   execute: Type.Optional(Type.Boolean()),
   timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 3600 })),
@@ -118,12 +126,14 @@ export function registerTestingTools(pi: Pi): void {
         const adapterCtx = { cwd: ctx.cwd, projectRoot: located.root, signal };
         const features = params.features as FeatureSelection | undefined;
         const workspace = params.workspace ?? true;
+        const hasLockfile = existsSync(join(located.root, 'Cargo.lock'));
         const command = rustAdapter.testCommand(
           {
             targets: params.targets,
             allTargets: params.allTargets,
             docTests: params.docTests,
             workspace,
+            locked: params.locked ?? hasLockfile,
             extraArgs: [...featureArgs(features), ...(params.extraArgs ?? [])],
           },
           adapterCtx,
@@ -358,7 +368,7 @@ export function registerTestingTools(pi: Pi): void {
     name: 'rust_test_select',
     label: 'Rust Test Select',
     description:
-      'Map changed files to workspace crates through cargo metadata and select the crates to retest, including reverse dependencies. Read-only.',
+      'Map changed files to workspace crates through cargo metadata and select the crates to retest, including reverse dependencies. Read-only for sources; compiles into target/ only when checkAllFeatures=true.',
     promptSnippet: 'Select focused Rust crates to test from changed files',
     promptGuidelines: [
       'Use rust_test_select after changing Rust source to narrow cargo test to the affected crates instead of the whole workspace.',
@@ -625,6 +635,15 @@ export function registerTestingTools(pi: Pi): void {
         Type.Union([Type.Literal('default'), Type.Literal('all'), Type.Literal('none')]),
       ),
       workspace: Type.Optional(Type.Boolean()),
+      extraArgs: Type.Optional(
+        Type.Array(Type.String(), { description: 'Extra cargo check arguments, passed verbatim.' }),
+      ),
+      locked: Type.Optional(
+        Type.Boolean({
+          description:
+            'Pass --locked when Cargo.lock exists. Defaults to true to prevent silent lockfile edits.',
+        }),
+      ),
       execute: Type.Optional(Type.Boolean()),
       timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 1800 })),
       path: Type.Optional(Type.String()),
@@ -644,12 +663,17 @@ export function registerTestingTools(pi: Pi): void {
           );
         }
         const adapterCtx = { cwd: ctx.cwd, projectRoot: located.root, signal };
+        const hasLockfile = existsSync(join(located.root, 'Cargo.lock'));
         const command = rustAdapter.checkCommand(
           {
             targets: params.targets,
             allTargets: params.allTargets,
             workspace: params.workspace,
-            extraArgs: featureArgs(params.features as FeatureSelection | undefined),
+            locked: params.locked ?? hasLockfile,
+            extraArgs: [
+              ...featureArgs(params.features as FeatureSelection | undefined),
+              ...(params.extraArgs ?? []),
+            ],
           },
           adapterCtx,
         );

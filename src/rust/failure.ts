@@ -28,6 +28,7 @@ interface RawSpan {
 interface RawCompilerMessage {
   level?: string;
   message?: string;
+  rendered?: string;
   code?: { code?: string } | null;
   spans?: RawSpan[];
   children?: { level?: string; message?: string }[];
@@ -49,6 +50,17 @@ const CODE_KINDS: Record<string, string> = {
   E0658: 'unstable_feature',
   E0554: 'nightly_only',
   E0405: 'unknown_trait',
+  E0382: 'borrow',
+  E0502: 'borrow',
+  E0499: 'borrow',
+  E0505: 'borrow',
+  E0506: 'borrow',
+  E0507: 'borrow',
+  E0106: 'lifetime',
+  E0597: 'lifetime',
+  E0716: 'lifetime',
+  E0515: 'lifetime',
+  E0621: 'lifetime',
 };
 
 export function isLibraryFrame(path: string, options: DiagnoseOptions = {}): boolean {
@@ -168,6 +180,18 @@ function suggestionsFor(
         confidence: 'medium',
       });
       break;
+    case 'borrow':
+      suggestions.push({
+        message: `Borrow checker conflict${location}; check ownership, cloning, or borrow scopes.`,
+        confidence: 'medium',
+      });
+      break;
+    case 'lifetime':
+      suggestions.push({
+        message: `Lifetime constraint failed${location}; check reference scopes or explicit lifetime parameters.`,
+        confidence: 'medium',
+      });
+      break;
     case 'linker':
       suggestions.push({
         message:
@@ -282,6 +306,7 @@ export function diagnoseRustFailure(
   const evidence: { message: string; file?: string; line?: number }[] = [];
   let code: string | undefined;
   let message = '';
+  let rendered: string | undefined;
   let spans: RawSpan[] = [];
   const children: string[] = [];
 
@@ -298,6 +323,7 @@ export function diagnoseRustFailure(
     if (parsed.message.level !== 'error') continue;
     code = parsed.message.code?.code;
     message = parsed.message.message ?? '';
+    rendered = parsed.message.rendered;
     spans = parsed.message.spans ?? [];
     for (const child of parsed.message.children ?? []) {
       if (child.message) children.push(child.message);
@@ -352,6 +378,11 @@ export function diagnoseRustFailure(
 
   evidence.push({ message });
   for (const child of children) evidence.push({ message: child });
+  if (rendered) {
+    const bounded =
+      rendered.length > 1200 ? `${rendered.slice(0, 1200)}\n...[truncated]` : rendered;
+    evidence.push({ message: bounded });
+  }
 
   return {
     kind,

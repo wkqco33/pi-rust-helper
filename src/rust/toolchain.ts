@@ -242,11 +242,10 @@ export async function inspectToolchain(ctx: AdapterContext): Promise<ToolchainRe
     directoryOverride,
   };
 
-  const envOverride = process.env.RUSTUP_TOOLCHAIN?.trim();
-  const declaredChannel = toolchainFile?.channel?.trim();
-  // rustup prefers the directory override over the default, and a
-  // `rust-toolchain.toml` in the directory tree overrides both.
-  const effectiveChannel = declaredChannel ?? directoryOverride?.toolchain ?? envOverride;
+  const envOverride = process.env.RUSTUP_TOOLCHAIN?.trim() || undefined;
+  const declaredChannel = toolchainFile?.channel?.trim() || undefined;
+  // rustup precedence: RUSTUP_TOOLCHAIN > directory override > rust-toolchain.toml > default.
+  const effectiveChannel = envOverride ?? directoryOverride?.toolchain ?? declaredChannel;
 
   const declaredIsChannel = declaredChannel ? isChannelName(declaredChannel) : false;
   const declaredInstalled =

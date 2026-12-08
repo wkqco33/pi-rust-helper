@@ -16,7 +16,7 @@ import {
   metadataCommand,
   type FeatureSelection,
 } from '../../src/rust/commands.ts';
-import { diagnoseRustFailure } from '../../src/rust/failure.ts';
+import { diagnoseRustFailure, parseCompilerDiagnostics } from '../../src/rust/failure.ts';
 import { readProjectModel, type RustProjectModel } from '../../src/rust/metadata.ts';
 import { parseTestOutput } from '../../src/rust/output.ts';
 import { inspectToolchain, toolchainUsable } from '../../src/rust/toolchain.ts';
@@ -296,6 +296,8 @@ export function registerValidationTools(pi: Pi): void {
             );
 
         const qualitySteps: ValidationStep[] = [];
+        const clippyWarnings: { code?: string; message: string; file?: string; line?: number }[] =
+          [];
         for (const entry of qualityPlan) {
           if (!testStep.ok) {
             qualitySteps.push(
@@ -309,6 +311,19 @@ export function registerValidationTools(pi: Pi): void {
             timeoutMs,
             maxBytes: 4 * 1024 * 1024,
           });
+          if (entry.name.includes('clippy')) {
+            const diagnostics = parseCompilerDiagnostics(run.stdout, { projectRoot: located.root });
+            for (const d of diagnostics) {
+              if (d.level === 'warning' && !d.library && clippyWarnings.length < 20) {
+                clippyWarnings.push({
+                  code: d.code,
+                  message: d.message,
+                  file: d.file,
+                  line: d.line,
+                });
+              }
+            }
+          }
           qualitySteps.push({ name: entry.name, ...stepFrom(run) });
         }
 
@@ -348,6 +363,9 @@ export function registerValidationTools(pi: Pi): void {
             .filter((step) => step.executed && !step.ok)
             .map((step) => warn('QUALITY_CHECK_FAILED', `${step.name ?? 'quality gate'} failed.`)),
         );
+        for (const cw of clippyWarnings) {
+          warnings.push(warn(cw.code ?? 'CLIPPY_WARNING', cw.message, cw.file, cw.line));
+        }
 
         return text(
           result(ctx.cwd, started, {

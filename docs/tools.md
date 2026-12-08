@@ -53,6 +53,13 @@ Parameters:
     "workspace": {
       "type": "boolean"
     },
+    "extraArgs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra cargo build arguments, passed verbatim."
+    },
     "execute": {
       "type": "boolean"
     },
@@ -113,6 +120,17 @@ Parameters:
     },
     "workspace": {
       "type": "boolean"
+    },
+    "extraArgs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra cargo check arguments, passed verbatim."
+    },
+    "locked": {
+      "type": "boolean",
+      "description": "Pass --locked when Cargo.lock exists. Defaults to true to prevent silent lockfile edits."
     },
     "execute": {
       "type": "boolean"
@@ -372,6 +390,10 @@ Parameters:
       },
       "description": "Extra cargo test arguments, passed verbatim."
     },
+    "locked": {
+      "type": "boolean",
+      "description": "Pass --locked when Cargo.lock exists. Defaults to true to prevent silent lockfile edits."
+    },
     "execute": {
       "type": "boolean"
     },
@@ -389,7 +411,7 @@ Parameters:
 
 ## `rust_test_select`
 
-Map changed files to workspace crates through cargo metadata and select the crates to retest, including reverse dependencies. Read-only.
+Map changed files to workspace crates through cargo metadata and select the crates to retest, including reverse dependencies. Read-only for sources; compiles into target/ only when checkAllFeatures=true.
 
 - Label: Rust Test Select
 - Prompt snippet: Select focused Rust crates to test from changed files

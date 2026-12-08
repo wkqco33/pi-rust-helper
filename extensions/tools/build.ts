@@ -23,6 +23,9 @@ export function registerBuildTools(pi: Pi): void {
         Type.Union([Type.Literal('default'), Type.Literal('all'), Type.Literal('none')]),
       ),
       workspace: Type.Optional(Type.Boolean()),
+      extraArgs: Type.Optional(
+        Type.Array(Type.String(), { description: 'Extra cargo build arguments, passed verbatim.' }),
+      ),
       execute: Type.Optional(Type.Boolean()),
       timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 3600 })),
       path: Type.Optional(Type.String()),
@@ -47,6 +50,7 @@ export function registerBuildTools(pi: Pi): void {
             allTargets: params.allTargets,
             workspace: params.workspace,
             features: params.features as FeatureSelection | undefined,
+            extraArgs: params.extraArgs,
           },
           { cwd: ctx.cwd, projectRoot: located.root, signal },
         );

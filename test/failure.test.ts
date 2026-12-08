@@ -149,3 +149,31 @@ test('library frame detection matches cargo, rustup, and std paths', () => {
   );
   assert.equal(isLibraryFrame('/rustc/abc/library/std/src/lib.rs', {}), true);
 });
+
+test('borrow and lifetime error codes are classified and rendered snippets are included', () => {
+  const borrowJson = JSON.stringify({
+    reason: 'compiler-message',
+    message: {
+      level: 'error',
+      code: { code: 'E0382' },
+      message: 'borrow of moved value: `x`',
+      rendered: 'error[E0382]: borrow of moved value: `x`\n --> src/main.rs:5:10',
+      spans: [{ file_name: 'src/main.rs', line_start: 5, column_start: 10, is_primary: true }],
+      children: [{ level: 'note', message: 'move occurs because `x` has type `String`' }],
+    },
+  });
+  const diagnosis = diagnoseRustFailure(borrowJson, { projectRoot: '/ws' });
+  assert.equal(diagnosis.kind, 'borrow');
+  assert.ok(diagnosis.evidence.some((e) => e.message.includes('error[E0382]')));
+
+  const lifetimeJson = JSON.stringify({
+    reason: 'compiler-message',
+    message: {
+      level: 'error',
+      code: { code: 'E0597' },
+      message: '`x` does not live long enough',
+      spans: [{ file_name: 'src/main.rs', line_start: 8, column_start: 5, is_primary: true }],
+    },
+  });
+  assert.equal(diagnoseRustFailure(lifetimeJson, { projectRoot: '/ws' }).kind, 'lifetime');
+});
